@@ -1,0 +1,176 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * MCP Server Entrypoint for the-shit/scaffold
+ *
+ * This script launches the Scaffold MCP server on stdio transport,
+ * making it available to Claude Code and other MCP clients.
+ *
+ * Usage:
+ *   ./bin/scaffold-mcp
+ */
+
+// Find the autoloader
+$possiblePaths = [
+    __DIR__ . '/../vendor/autoload.php',
+    __DIR__ . '/../../../autoload.php',
+];
+
+$autoloaderPath = null;
+foreach ($possiblePaths as $path) {
+    if (file_exists($path)) {
+        $autoloaderPath = $path;
+        break;
+    }
+}
+
+if ($autoloaderPath === null) {
+    fwrite(STDERR, "ERROR: Cannot find vendor/autoload.php\n");
+    fwrite(STDERR, "Did you run 'composer install'?\n");
+    exit(1);
+}
+
+require $autoloaderPath;
+
+use TheShit\Scaffold\MCP\ScaffoldServer;
+
+/**
+ * Simple MCP protocol implementation for stdio transport
+ *
+ * This implements a minimal MCP server that:
+ * 1. Listens for JSON-RPC requests on stdin
+ * 2. Dispatches to ScaffoldServer tools
+ * 3. Sends JSON-RPC responses on stdout
+ */
+class StdioMCPServer
+{
+    private ScaffoldServer $server;
+
+    public function __construct()
+    {
+        $this->server = new ScaffoldServer();
+    }
+
+    public function run(): void
+    {
+        // Set up signal handling for graceful shutdown
+        if (extension_loaded('pcntl')) {
+            pcntl_signal(SIGTERM, [$this, 'shutdown']);
+            pcntl_signal(SIGINT, [$this, 'shutdown']);
+        }
+
+        // Read JSON-RPC requests from stdin
+        $stdin = fopen('php://stdin', 'r');
+        if ($stdin === false) {
+            fwrite(STDERR, "ERROR: Cannot open stdin\n");
+            exit(1);
+        }
+
+        // Process requests line by line
+        while (!feof($stdin)) {
+            $line = trim(fgets($stdin));
+
+            if (empty($line)) {
+                continue;
+            }
+
+            try {
+                $request = json_decode($line, true, flags: JSON_THROW_ON_ERROR);
+                $response = $this->handleRequest($request);
+                echo json_encode($response) . "\n";
+            } catch (\JsonException $e) {
+                $this->sendError(null, 'Invalid JSON: ' . $e->getMessage());
+            } catch (\Exception $e) {
+                $this->sendError(null, 'Server error: ' . $e->getMessage());
+            }
+        }
+
+        fclose($stdin);
+    }
+
+    /**
+     * Handle a JSON-RPC request
+     */
+    private function handleRequest(array $request): array
+    {
+        $method = $request['method'] ?? null;
+        $params = $request['params'] ?? [];
+        $id = $request['id'] ?? null;
+
+        // Handle different request types
+        if ($method === 'tools/list') {
+            return [
+                'jsonrpc' => '2.0',
+                'result' => [
+                    'tools' => $this->server->getTools(),
+                ],
+                'id' => $id,
+            ];
+        }
+
+        if ($method === 'tools/call') {
+            $toolName = $params['name'] ?? null;
+            $toolInput = $params['arguments'] ?? [];
+
+            if (!$toolName) {
+                return [
+                    'jsonrpc' => '2.0',
+                    'error' => ['code' => -32600, 'message' => 'Missing tool name'],
+                    'id' => $id,
+                ];
+            }
+
+            try {
+                $result = $this->server->executeTool($toolName, $toolInput);
+                return [
+                    'jsonrpc' => '2.0',
+                    'result' => $result,
+                    'id' => $id,
+                ];
+            } catch (\Exception $e) {
+                return [
+                    'jsonrpc' => '2.0',
+                    'error' => ['code' => -32603, 'message' => $e->getMessage()],
+                    'id' => $id,
+                ];
+            }
+        }
+
+        // Unknown method
+        return [
+            'jsonrpc' => '2.0',
+            'error' => ['code' => -32601, 'message' => 'Unknown method: ' . $method],
+            'id' => $id,
+        ];
+    }
+
+    /**
+     * Send an error response
+     */
+    private function sendError(?string $id, string $message): void
+    {
+        $response = [
+            'jsonrpc' => '2.0',
+            'error' => ['code' => -32603, 'message' => $message],
+        ];
+
+        if ($id !== null) {
+            $response['id'] = $id;
+        }
+
+        echo json_encode($response) . "\n";
+    }
+
+    /**
+     * Signal handler for graceful shutdown
+     */
+    public function shutdown(int $signal): void
+    {
+        exit(0);
+    }
+}
+
+// Run the server
+$server = new StdioMCPServer();
+$server->run();
