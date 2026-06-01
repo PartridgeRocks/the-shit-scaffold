@@ -6,7 +6,7 @@ use TheShit\Scaffold\Config\ScaffoldConfig;
 use Illuminate\Support\Facades\Process;
 use RuntimeException;
 
-class BlueprintGenerator
+class BlueprintGenerator implements GeneratorInterface
 {
     private ScaffoldConfig $config;
 

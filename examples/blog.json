@@ -1,0 +1,87 @@
+{
+  "models": {
+    "Post": {
+      "columns": {
+        "title": "string",
+        "slug": "string",
+        "body": "longText",
+        "excerpt": "text",
+        "published_at": "dateTime",
+        "views": "integer"
+      },
+      "relationships": {
+        "category": {
+          "type": "belongsTo",
+          "model": "Category"
+        },
+        "tags": {
+          "type": "belongsToMany",
+          "model": "Tag"
+        },
+        "comments": {
+          "type": "hasMany",
+          "model": "Comment"
+        }
+      },
+      "validation_rules": {
+        "title": "required|string|max:255",
+        "slug": "required|string|unique:posts",
+        "body": "required|string",
+        "published_at": "nullable|date"
+      }
+    },
+    "Category": {
+      "columns": {
+        "name": "string",
+        "slug": "string",
+        "description": "text"
+      },
+      "relationships": {
+        "posts": {
+          "type": "hasMany",
+          "model": "Post"
+        }
+      },
+      "validation_rules": {
+        "name": "required|string|max:255",
+        "slug": "required|string|unique:categories"
+      }
+    },
+    "Tag": {
+      "columns": {
+        "name": "string",
+        "slug": "string"
+      },
+      "relationships": {
+        "posts": {
+          "type": "belongsToMany",
+          "model": "Post"
+        }
+      },
+      "validation_rules": {
+        "name": "required|string|max:255",
+        "slug": "required|string|unique:tags"
+      }
+    },
+    "Comment": {
+      "columns": {
+        "body": "text",
+        "approved": "boolean"
+      },
+      "relationships": {
+        "post": {
+          "type": "belongsTo",
+          "model": "Post"
+        }
+      },
+      "validation_rules": {
+        "body": "required|string"
+      }
+    }
+  },
+  "settings": {
+    "resource_type": "filament",
+    "timestamps": true,
+    "soft_deletes": false
+  }
+}

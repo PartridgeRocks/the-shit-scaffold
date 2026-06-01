@@ -1,0 +1,101 @@
+{
+  "models": {
+    "Client": {
+      "columns": {
+        "name": "string",
+        "email": "email",
+        "phone": "string",
+        "address": "string",
+        "city": "string",
+        "status": "enum",
+        "notes": "text"
+      },
+      "relationships": {
+        "contacts": {
+          "type": "hasMany",
+          "model": "Contact"
+        },
+        "invoices": {
+          "type": "hasMany",
+          "model": "Invoice"
+        }
+      },
+      "validation_rules": {
+        "name": "required|string|max:255",
+        "email": "required|email|unique:clients",
+        "phone": "nullable|string|max:20",
+        "status": "required|in:lead,active,inactive"
+      }
+    },
+    "Contact": {
+      "columns": {
+        "name": "string",
+        "email": "email",
+        "phone": "string",
+        "title": "string",
+        "primary": "boolean"
+      },
+      "relationships": {
+        "client": {
+          "type": "belongsTo",
+          "model": "Client"
+        }
+      },
+      "validation_rules": {
+        "name": "required|string|max:255",
+        "email": "required|email",
+        "phone": "nullable|string"
+      }
+    },
+    "Invoice": {
+      "columns": {
+        "invoice_number": "string",
+        "amount": "decimal",
+        "due_date": "date",
+        "paid_at": "dateTime",
+        "status": "enum",
+        "notes": "text"
+      },
+      "relationships": {
+        "client": {
+          "type": "belongsTo",
+          "model": "Client"
+        },
+        "line_items": {
+          "type": "hasMany",
+          "model": "LineItem"
+        }
+      },
+      "validation_rules": {
+        "invoice_number": "required|string|unique:invoices",
+        "amount": "required|numeric|min:0",
+        "due_date": "required|date",
+        "status": "required|in:draft,sent,paid,overdue"
+      }
+    },
+    "LineItem": {
+      "columns": {
+        "description": "string",
+        "quantity": "integer",
+        "unit_price": "decimal",
+        "total": "decimal"
+      },
+      "relationships": {
+        "invoice": {
+          "type": "belongsTo",
+          "model": "Invoice"
+        }
+      },
+      "validation_rules": {
+        "description": "required|string",
+        "quantity": "required|integer|min:1",
+        "unit_price": "required|numeric|min:0"
+      }
+    }
+  },
+  "settings": {
+    "resource_type": "filament",
+    "timestamps": true,
+    "soft_deletes": true
+  }
+}
